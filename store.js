@@ -84,7 +84,7 @@ ${[
     'Согласуем детали по телефону. Перед началом работы мастер проверит материал и подтвердит стоимость.',
   ],
 ]
-  .map(([a, b], i) => `<article><span>0${i + 1}</span><div><h3>${a}</h3><p>${b}</p></div></article>`)
+  .map(([a, b], i) => `<article><span>${i + 1}</span><div><h3>${a}</h3><p>${b}</p></div></article>`)
   .join('')}</div></section>
 <section class="lower" id="faq"><h2>Частые вопросы</h2><div>
 ${[
