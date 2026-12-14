@@ -60,11 +60,22 @@ async function load(){
 }
 const board = (html) => ($('#board').innerHTML = html)
 const empty = (text) => '<p class="empty">' + text + '</p>'
+const photoLabel = 'Оценка по фото'
+const inboxStages = [...stages, 'Оценена']
+function photoRow(o) {
+  return `<button data-act="open:${o.id}" class="orderrow">
+    <span class="sub">№${o.id}<br>Без записи</span>
+    <span><strong class="photo-badge">${photoLabel}</strong>${esc(o.lines[0])}
+      <small>${esc(o.district)} · ${esc(o.phone)}</small></span>
+    <span class="tag st${o.stage}">${inboxStages[o.stage]}</span>
+    <b>${o.offer ? rub(o.offer) : 'Уточнить цену'}</b>${icon('ChevronRight', 18)}
+  </button>`
+}
 function rows(arr) {
   return arr.length
     ? arr
         .map(
-          (o) =>
+          (o) => o.kind === 'estimate' ? photoRow(o) :
             `<button data-act="open:${o.id}" class="orderrow"><span class="sub">№${o.id}<br>${dateLabel(o.date, { day: 'numeric', month: 'short' })} · ${hour(o.hour)}</span><span>${esc(o.lines[0])}<small>${esc(o.name)} · ${esc(o.phone)}</small></span><span class="tag st${o.stage}">${stages[o.stage]}</span><b>${rub(o.price)}</b>${icon('ChevronRight', 18)}</button>`,
         )
         .join('')
@@ -72,11 +83,11 @@ function rows(arr) {
 }
 function inbox() {
   if (!db.orders.length && location.search.includes('owner')) {
-    board('<div class="empty"><h2>Посмотрите, как приходит заявка</h2><p>Выберите диван и время, затем оформите пробную заявку. Здесь появятся фото, стоимость и детали выезда.</p><a class="secondary" href="./">Открыть калькулятор</a></div>')
+    board('<div class="empty"><h2>Посмотрите, как приходит заявка</h2><p>Запросите оценку по фото или выберите время выезда. Обе заявки появятся здесь в этой вкладке.</p><a class="secondary" href="./">Открыть калькулятор</a></div>')
     return
   }
   board(
-    `<div class="pair filters">${field('Поиск', 'q', term, 'search', 'placeholder="Имя, номер или услуга"')}${select('Статус', 'stage', [['', 'Все статусы'], ...stages.map((v, i) => [i, v])], stage)}</div><div id="results"></div>`,
+    `<div class="pair filters">${field('Поиск', 'q', term, 'search', 'placeholder="Имя, район, номер или услуга"')}${select('Показать', 'stage', [['', 'Все заявки'], ['estimates', 'Оценки по фото'], ...inboxStages.map((v, i) => [i, v])], stage)}</div><div id="results"></div>`,
   )
   function filter() {
     term = $('[name=q]').value
@@ -84,8 +95,8 @@ function inbox() {
     $('#results').innerHTML = rows(
       db.orders.filter(
         (o) =>
-          (!stage || o.stage === +stage) &&
-          [o.name, o.id, o.phone, ...o.lines]
+          (!stage || (stage === 'estimates' ? o.kind === 'estimate' : o.stage === +stage)) &&
+          [o.name, o.district, o.id, o.phone, ...o.lines]
             .join(' ')
             .toLowerCase()
             .includes(term.toLowerCase().trim()),
@@ -95,8 +106,32 @@ function inbox() {
   $('[name=q]').oninput = $('[name=stage]').onchange = filter
   filter()
 }
+function gallery(o) {
+  return '<div class="gallery">' + o.photos.map((i) => {
+    const label = o.kind === 'estimate' ? (i === o.overview ? 'Общий вид' : 'Крупный план') : ''
+    return `<div><button type="button" data-act="picture:${i}"><img src="${db.images[i]}" alt="${label || 'Фото клиента'}"></button>${btn('drop:' + i, icon('Trash2', 16), 'danger', 'Удалить фото')}${label ? '<small>' + label + '</small>' : ''}</div>`
+  }).join('') + '</div>'
+}
+function photoOrder(o) {
+  popup(
+    photoLabel + ' №' + o.id,
+    `<p>${o.lines.map(esc).join(' · ')}</p>
+    <p>Район: ${esc(o.district)}<br>${icon('Phone', 16)} ${esc(o.phone)}</p>
+    ${o.comment ? '<p>' + esc(o.comment) + '</p>' : ''}
+    ${gallery(o)}
+    <form id="edit" data-id="${o.id}" data-estimate>
+      ${field('Предварительная цена, ₽', 'offer', o.offer ?? '', 'number', 'min="1" step="1" inputmode="numeric" placeholder="Ещё не оценено"')}
+      ${area('Заметка для команды', 'note', o.note)}
+      <small>Без записи. Мастер согласует цену и время отдельно. Демо не отправит сообщение клиенту.</small>
+      <div class="line">${btn('remove:' + o.id, icon('Trash2', 17) + 'Удалить', 'danger')}${save.split('<div')[0]}</div>
+      <div role="alert"></div>
+    </form>`,
+    true,
+  )
+}
 function order(id) {
   const o = db.orders.find((o) => o.id === id)
+  if (o.kind === 'estimate') return photoOrder(o)
   popup(
     'Заявка №' + id,
     `
@@ -104,7 +139,7 @@ function order(id) {
  <p>${o.lines.map(esc).join(' · ')}</p>
  <a href="tel:${esc(o.phone)}">${icon('Phone', 16)} ${esc(o.phone)}</a>
  <p>${esc(o.address)}<br>${esc(o.comment)}</p>
- <div class="gallery">${o.photos.map((i) => `<div><button type="button" data-act="picture:${i}"><img src="${db.images[i]}" alt="Фото клиента"></button>${btn('drop:' + i, icon('Trash2', 16), 'danger', 'Удалить фото')}</div>`).join('')}</div>
+ ${gallery(o)}
  <form id="edit" data-id="${id}">
  <div class="pair">${select(
    'Статус',
@@ -126,7 +161,7 @@ function order(id) {
 }
 function calendar() {
   const offset = (new Date(month + 'T12:00:00').getDay() + 6) % 7
-  const bookings = db.orders.filter((o) => o.stage !== 4).sort((a, b) => a.hour - b.hour)
+  const bookings = db.orders.filter((o) => o.kind !== 'estimate' && o.stage !== 4).sort((a, b) => a.hour - b.hour)
   board(`<div class="line months">${btn('month:-1', icon('ChevronLeft'), 'secondary', 'Назад')}<h2>${dateLabel(month, { month: 'long', year: 'numeric' })}</h2>${btn('month:1', icon('ChevronRight'), 'secondary', 'Вперёд')}</div>
  <div class="gridcal">${'Пн Вт Ср Чт Пт Сб Вс'
    .split(' ')
@@ -173,7 +208,7 @@ function analytics() {
     board(empty('После первой заявки здесь появится статистика по услугам и выполненным заказам.'))
     return
   }
-  const done = db.orders.filter((o) => o.stage === 3),
+  const done = db.orders.filter((o) => o.kind !== 'estimate' && o.stage === 3),
     sum = done.reduce((a, b) => a + b.price, 0)
   const stats = [
     ['Всего заявок', db.orders.length],
@@ -184,7 +219,8 @@ function analytics() {
   const counts = new Map()
   for (const o of db.orders) counts.set(o.lines[0], (counts.get(o.lines[0]) || 0) + 1)
   board(
-    '<p>За всё время · по сохранённым заявкам</p><div class="stats">' +
+    '<p>За всё время · в том числе запросов оценки по фото: ' +
+      db.orders.filter((o) => o.kind === 'estimate').length + '</p><div class="stats">' +
       stats.map(([a, b]) => '<div><small>' + a + '</small><h2>' + b + '</h2></div>').join('') +
       '</div><h2>Спрос по услугам</h2>' +
       ([...counts]
@@ -337,6 +373,8 @@ document.addEventListener('submit', async (e) => {
   submit.disabled = true
   try {
     if (t === 'login') await api('login', p)
+    else if (t === 'edit' && f.hasAttribute('data-estimate'))
+      await api('estimate-edit', { id, offer: p.offer, note: p.note })
     else if (t === 'edit')
       await api('edit', { ...p, id, worker: +p.worker, stage: +p.stage, hour: +p.hour })
     else if (t === 'crew') await api('crew', { ...p, id })

@@ -86,6 +86,38 @@ export const forms = ['Прямой', 'Угловой', 'П-образный'],
   dirt = ['Лёгкое', 'Среднее', 'Сильное']
 export const stages = ['Новая', 'Подтверждена', 'В работе', 'Выполнена', 'Отменена']
 export const variants = ['sofa', 'chair', 'mat', 'rug']
+// An estimate has no appointment and no assumed calculator values.
+export const photoFields = {
+  sofa: ['Диван целиком', 'Число мест', 'Материал обивки'],
+  chair: ['Кресло целиком', 'Количество кресел', 'Материал обивки'],
+  mat: ['Матрас целиком', 'Количество матрасов', 'Материал'],
+  rug: ['Ковёр целиком', 'Площадь, м²', 'Материал'],
+  window: ['Окно целиком', 'Количество створок'],
+  regular: ['Общий вид комнаты', 'Площадь, м²'],
+  deep: ['Общий вид комнаты', 'Площадь, м²'],
+  repair: ['Общий вид комнаты', 'Площадь, м²'],
+}
+export function photoRequest(c, p) {
+  const service = c.services.find((v) => v.id === p.service && v.on)
+  if (!service) throw Error('Выберите доступную услугу.')
+  if (!p.consent || !p.images?.[0] || p.images.length > 2)
+    throw Error('Добавьте общий вид и подтвердите использование тестовых данных.')
+  const district = p.district.trim(), phone = p.phone.trim()
+  if (district.length < 2) throw Error('Укажите район, без улицы и номера дома.')
+  if (!/^\+?[\d ()-]+$/.test(phone) || !/^\d{7,15}$/.test(phone.replace(/\D/g, '')))
+    throw Error('Проверьте телефон: нужно от 7 до 15 цифр.')
+  const [, label, materialLabel] = photoFields[service.id]
+  const lines = [service.name]
+  if (p.quantity) {
+    const n = Number(p.quantity)
+    const area = service.unit === 'м²'
+    if (!Number.isFinite(n) || n <= 0 || n > 10000 || (!area && !Number.isInteger(n)))
+      throw Error('Проверьте значение в поле «' + label + '».')
+    lines.push(label + ': ' + n.toLocaleString('ru-RU'))
+  }
+  if (materialLabel && p.material?.trim()) lines.push(materialLabel + ': ' + p.material.trim())
+  return { kind: 'estimate', lines, district, phone, comment: p.comment?.trim() || '' }
+}
 export const scheduleDefaults = { capacity: 1, travel: 0, utc: 3, closed: [] }
 export const zone = (c) => (c.utc === 3 ? 'МСК' : 'UTC+' + c.utc)
 export const applicable = (a, id) =>

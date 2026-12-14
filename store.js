@@ -1,4 +1,6 @@
 import {guide} from './guide.js'
+import { estimate } from './estimate.js'
+import { photoAccept, photoLimit } from './demo.js'
 import {
   $,
   root,
@@ -60,13 +62,14 @@ const nav =
   '<a href="#process">Перед выездом</a>' +
   btn('contacts', 'Контакты')
 const login = '<a href="./?owner" class="login">' + icon('UserRound', 18) + 'Демо-кабинет</a>'
+const photoButton = (cls) => btn('estimate', icon('ImagePlus', 18) + 'Узнать цену по фото', cls)
 const contact = `<div class="contact"><span>${icon('MapPin', 18)}${esc(c.city)}</span>${c.phone ? '<a href="tel:' + esc(c.phone) + '">' + icon('Phone') + esc(c.phone) + '</a>' : ''}${c.email ? '<a href="mailto:' + esc(c.email) + '">' + icon('Mail') + esc(c.email) + '</a>' : ''}</div>`
 theme(c)
 root.innerHTML = `
 <header class="top">${brand(c)}<nav>${nav}</nav><div class="row city">${icon('MapPin', 18)}${esc(c.city)}</div>${login}${btn('menu', icon('Menu', 26), 'mobile', 'Меню')}</header>
 <div id="home">
 <section id="viewer">
- <div class="title"><h1></h1><div id="intro"></div>${btn('details', icon('Info', 17) + 'Подготовка и тариф', 'details')}<a class="mobile-price" href="#panel" title="К настройкам и цене"></a></div>
+ <div class="title"><h1></h1><div id="intro"></div>${btn('details', icon('Info', 17) + 'Подготовка и тариф', 'details')}<a class="mobile-price" href="#panel" title="К настройкам и цене"></a>${photoButton('details quick-photo')}</div>
  <div id="media"><div id="model" tabindex="0" role="group" aria-label="3D-модель. Стрелки для поворота, плюс и минус для масштаба"></div><div id="alt"></div>
  <div id="hint"><svg width="41" height="23" viewBox="0 0 42 23" fill="none" stroke="currentColor" stroke-width="1.55"><path d="M15 16C-7 14 0 5 11 5M31 5c16 3 12 11-10 11l4-4m-4 4 4 4"/></svg>Вращайте модель</div></div>
  <div class="toolbar"><div><div id="compare"></div><small class="simulation">Визуализация возможного результата</small></div><div class="tools"><div>${btn('zoom:minus', icon('Minus'), '', 'Отдалить')}${btn('zoom:plus', icon('Plus'), '', 'Приблизить')}</div>${btn('expand', icon('Maximize', 19), 'round', 'На весь экран')}</div></div>
@@ -148,6 +151,7 @@ function measure() {
      if(!ok)return
      rugSize=[form.dim0.value,form.dim1.value]
      s.seats=Math.ceil(area)
+     s.pickedQuantity=true
      modal.close()
      paint()
    }
@@ -259,7 +263,7 @@ function paint() {
  <div><h3>Степень загрязнения</h3><div class="levels">${choices(dirt, 'dirt')}</div><small class="dirt-help">${esc([g.light,g.medium,g.heavy][s.dirt])}</small></div>
  ${c.extras.some((a) => applicable(a, s.id)) ? btn('extras', icon('Plus', 18) + 'Дополнительные услуги' + (s.extras.length ? ' (' + s.extras.length + ')' : ''), 'extras') : ''}
  <div class="total"><div class="line"><div><small>Предварительная стоимость</small><strong id="price" aria-live="polite">${rub(previous ?? q.price)}</strong></div><span>${icon('Clock3', 19)}${duration(q.min)}</span></div>
- ${btn('book', 'Выбрать дату' + icon('ArrowRight', 22), 'primary')}</div>`
+ <div class="booking-actions">${btn('book', 'Выбрать дату' + icon('ArrowRight', 19), 'primary')}${photoButton('secondary')}</div></div>`
   const qty = $('#qty')
   qty.previousElementSibling.disabled = s.seats <= +qty.min
   qty.nextElementSibling.disabled = s.seats >= +qty.max
@@ -267,6 +271,7 @@ function paint() {
     if (!qty.value || !qty.validity.valid) return
     if(s.id==='rug')rugSize=[]
     s.seats = +qty.value
+    s.pickedQuantity = true
     qty.previousElementSibling.disabled = s.seats <= +qty.min
     qty.nextElementSibling.disabled = s.seats >= +qty.max
     const next = quote(c, s)
@@ -360,6 +365,7 @@ function extras() {
   )
 }
 actions(async (k, v) => {
+  if (k === 'estimate') return estimate(c, current(), s)
   if(k==='room'){room=v; paint();return}
   if(k==='measure')return measure()
   if(k==='highlight'){highlight=highlight===+v?0:+v;paint();return}
@@ -444,6 +450,7 @@ actions(async (k, v) => {
     s=saved.get(v)||initial(list.find(a=>a.id===v))
     if(['regular','deep'].includes(old.id)&&['regular','deep'].includes(v)){
       s.seats=old.seats
+      s.pickedQuantity=old.pickedQuantity
       s.dirt=old.dirt
       s.extras=old.extras.filter(i=>applicable(c.extras[i],v))
     }
@@ -463,6 +470,7 @@ actions(async (k, v) => {
   }
   if (k === 'cloth') {
     s.fabric = +v
+    s.pickedMaterial = true
     modal.close()
   }
   if (k === 'form') {
@@ -470,6 +478,7 @@ actions(async (k, v) => {
     if (s.form === 2) s.seats = Math.max(s.seats, 3)
   }
   if(k==='step' && s.id==='rug')rugSize=[]
+  if (k === 'step') s.pickedQuantity = true
   if (k === 'step') s.seats = Math.max(+$('#qty').min, Math.min(+$('#qty').max, s.seats + +v))
   if (k === 'extra') {
     s.extras = s.extras.includes(+v) ? s.extras.filter((x) => x !== +v) : [...s.extras, +v]
@@ -553,7 +562,7 @@ async function booking() {
       '<p>За ближайшие 60 дней нет окна на ' +
         duration(q.min) +
         '. Попробуйте уменьшить объём работ или согласовать несколько визитов.</p>' +
-        contact,
+        contact + photoButton('secondary'),
     )
   const resume=draft?.id===s.id?draft:null
   time=undefined
@@ -569,7 +578,7 @@ async function booking() {
  <div class="pair">${field('Имя', 'name', 'Демо', 'text', 'required maxlength="70" autocomplete="off"')}${field('Телефон', 'phone', '+7 000 000-00-00', 'tel', 'required placeholder="+7" autocomplete="off" maxlength="25"')}</div>
  ${field('Адрес', 'address', 'Тестовый адрес', 'text', 'required minlength="4" maxlength="250" autocomplete="off"')}
  <label class="field">Комментарий<textarea name="comment" rows="2" maxlength="1200" placeholder="Что важно учесть при выезде?"></textarea></label>
- ${textBlock(guide(current()).photo)}<label class="upload">${icon('ImagePlus')}Добавить фото<input type="file" id="upload" multiple accept="image/png,image/webp,image/jpeg"></label><small>До 3 фото, каждое до 4 МБ</small><div id="photos"></div>
+ ${textBlock(guide(current()).photo)}<label class="upload">${icon('ImagePlus')}Добавить фото<input type="file" id="upload" multiple accept="${photoAccept}"></label><small>До 3 фото, каждое до ${photoLimit} МБ</small><div id="photos"></div>
  <details><summary>Как используем данные ${icon('ChevronDown', 16)}</summary><p>${esc(c.policy)}</p></details>
  <label class="agree"><input type="checkbox" required>Использую только тестовые данные</label>
  <div class="line"><b>${rub(q.price)} · ${duration(q.min)}</b><button class="primary" id="confirm">Создать пробную заявку</button></div></div><div role="alert"></div></form>`,
@@ -600,10 +609,18 @@ async function booking() {
     $('#confirm').disabled = true
     try {
       if (photos.length + e.target.files.length > 3) throw Error('Максимум 3 фотографии')
-      const next = await Promise.all([...e.target.files].map(fileData))
-      if (form.isConnected && modal.open) {
-        photos.push(...next)
-        showPhotos()
+      // Process phone photos one at a time; don't drop valid files in a mixed selection.
+      for (const file of [...e.target.files]) {
+        if (!form.isConnected || !modal.open) break
+        try {
+          const data = await fileData(file)
+          if (form.isConnected && modal.open) {
+            photos.push(data)
+            showPhotos()
+          }
+        } catch (err) {
+          form.querySelector('[role=alert]').textContent = err.message
+        }
       }
     } catch (err) {
       form.querySelector('[role=alert]').textContent = err.message
