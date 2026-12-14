@@ -72,14 +72,18 @@ root.innerHTML = `
 </section>
 <aside id="panel"></aside>
 </div>
+<section id="estimate" class="lower"></section>
+<section id="catalog" class="lower" ${list.length < 2 ? 'hidden' : ''}>
+ <div><h2>Другие услуги</h2><p>Базовые тарифы. Выберите услугу, чтобы рассчитать стоимость для себя.</p></div>
+ <div id="tariffs"></div>
+</section>
 <section id="process" class="lower">
- <div><h2>Перед выездом</h2><p>На сайте вы получите предварительный расчёт. Мастер подтвердит цену до начала работы.</p></div>
- <div id="faq">
- <details><summary>Когда нужно фото?</summary><p>Приложите общий вид мебели и крупный план пятна. Снимки особенно помогают, если ткань деликатная, пятно застарелое или есть запах.</p></details>
- <details><summary>Когда можно пользоваться диваном?</summary><p>После полного высыхания обивки. Мастер подскажет срок с учётом ткани и условий в комнате.</p></details>
- <details><summary>Как перенести визит?</summary><p>${esc(c.phone ? 'Позвоните по номеру '+c.phone+' и назовите номер заявки.' : 'Назовите удобную дату, когда мастер позвонит подтвердить заявку.')}</p></details>
- </div>
-</section><footer>${brand(c)}${contact}${btn('policy', 'Обработка данных')}<a href="./?owner">Для владельца</a></footer>`
+ <div><h2>Перед выездом</h2><p>${esc(c.city)} · с ${hour(c.start)} до ${hour(c.end)} (${zone(c)})</p>
+ <p>Оставьте заявку на удобное время. Мастер свяжется с вами и согласует стоимость до начала работы.</p>
+ ${btn('visit', 'Выбрать дату' + icon('ArrowRight', 20), 'visit-link')}</div>
+ <div id="faq"></div>
+</section>
+<footer>${brand(c)}${contact}${btn('policy', 'Обработка данных')}<a href="./?owner">Для владельца</a></footer>`
 const view = $('#viewer'),
   host = $('#model'),
   alt = $('#alt'),
@@ -88,7 +92,54 @@ const is3d = () => variants.includes(s.id)
 function diagram(i) {
   return `<svg aria-hidden="true" width="60" height="32" viewBox="0 0 64 36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="7" y="5" width="50" height="20" rx="4"/><path d="M24 5v10M40 5v10"/><rect x="8" y="15" width="48" height="11" rx="2" fill="var(--fill)"/><path d="M24 15v11m16-11v11M9 26v3m46-3v3"/><g fill="var(--fill)"><rect x="3" y="12" width="7" height="14" rx="2"/><rect x="54" y="12" width="7" height="14" rx="2"/>${i ? '<rect x="40" y="16" width="14" height="15" rx="2"/>' : ''}${i === 2 ? '<rect x="10" y="16" width="14" height="15" rx="2"/>' : ''}</g></svg>`
 }
+function explain() {
+  const v = current(), q = quote(c, s), sofa = s.id === 'sofa'
+  const base = v.price * s.seats
+  const line = (label, amount) => '<div><dt>' + esc(label) + '</dt><dd>' + amount + '</dd></div>'
+  const rates = [[dirt[s.dirt] + ' загрязнение', c.rates[7 + s.dirt]]]
+  if (sofa) rates.unshift([forms[s.form] + ' диван', c.rates[s.form]])
+  if (sofa || s.id === 'chair') rates.push([fabrics[s.fabric], c.rates[3 + s.fabric]])
+  const items = [line(q.lines[1] + ' × ' + rub(v.price), rub(base))]
+  let running = 100
+  for (const [label, rate] of rates) {
+    if (!rate) continue
+    const before = Math.round(base * running / 100)
+    running += rate
+    items.push(line(label + ' (+' + rate + '%)', rub(Math.round(base * running / 100) - before)))
+  }
+  for (const i of s.extras) items.push(line(c.extras[i].name, rub(c.extras[i].price)))
+  const estimate = $('#estimate')
+  if (estimate.dataset.service !== s.id) {
+    estimate.dataset.service = s.id
+    estimate.innerHTML = `<div><h2>Что входит в работу</h2><p>${esc(v.desc)}</p>
+      ${sofa ? '<img loading="lazy" src="./process.webp" alt="Насадка экстрактора собирает влагу с обивки">' : ''}</div>
+      <div class="bill"><h3>Как складывается цена</h3><dl></dl>
+      <p>Надбавки считаются от базовой суммы. Выбранные дополнения уже включены в итог.</p>
+      <a href="#home">Изменить расчёт</a></div>`
+    $('#tariffs').innerHTML = list.filter(a => a.id !== s.id).map(a =>
+      btn('service:' + a.id, '<span>' + esc(a.name) + '</span><span>' + rub(a.price) + ' / ' + esc(a.unit) + '</span>' + icon('ArrowRight',18))).join('')
+    const answers = [
+      ['Как подготовиться?', {
+        sofa:'Снимите пледы, уберите вещи с дивана и освободите проход. Если есть ярлык с составом обивки, покажите его мастеру.',
+        chair:'Снимите накидку и освободите место вокруг кресла. Покажите мастеру ярлык с рекомендациями по уходу, если он сохранился.',
+        mat:'Снимите постельное бельё и наматрасник. Уточните при записи, если нужно почистить обе стороны.',
+        rug:'Измерьте длину и ширину ковра и перемножьте их. Например, для ковра 2 × 3 м укажите 6 м². Сообщите, если на ковре стоит тяжёлая мебель.',
+        window:'Освободите подоконники и обеспечьте доступ к окнам. Уточните в комментарии, какие створки не открываются.',
+        repair:'Сообщите, закончены ли отделочные работы и остался ли строительный мусор. Укажите, где видны следы краски или клея.',
+      }[s.id] || 'Уберите личные вещи с открытых поверхностей и укажите в комментарии, каким комнатам уделить больше внимания.'],
+      ['Какие фото приложить?', is3d() ? 'Снимите предмет целиком, затем пятно вблизи при дневном свете. Напишите, когда оно появилось и чем вы уже пробовали его вывести.' : 'Покажите общий вид и участки, которым нужно уделить особое внимание. Снимки можно добавить после выбора даты.'],
+      ...(is3d() ? [
+        ['Удастся ли вывести пятна полностью?', 'Это зависит от материала, давности пятна и предыдущих попыток его удалить. Режим «После чистки» показывает пример. Состояние ткани мастер оценит на месте.'],
+        ['Сколько времени займёт сушка?', 'В расчёте указано время работы мастера. Сушка займёт дополнительное время. Срок зависит от материала и влажности воздуха. Дождитесь полного высыхания поверхности.']
+      ] : [['Что указать в комментарии?', 'Отметьте труднодоступные места, особенности отделки и ограничения по доступу. Если есть пропускной режим, укажите, как оформить пропуск.']]),
+      ['Как перенести визит?', c.phone ? 'Позвоните по номеру '+c.phone+' и назовите номер заявки.' : 'Назовите удобную дату, когда мастер позвонит подтвердить заявку.']
+    ]
+    $('#faq').innerHTML = answers.map(([question, answer]) => '<details><summary>'+esc(question)+'</summary><p>'+esc(answer)+'</p></details>').join('')
+  }
+  $('#estimate dl').innerHTML = items.join('') + line('Итого · ' + duration(q.min), rub(q.price))
+}
 function updateVisual() {
+  explain()
   const show = is3d()
   view.classList.toggle('plain', !show)
   $('#compare').innerHTML =
@@ -260,6 +311,7 @@ function extras() {
   )
 }
 actions(async (k, v) => {
+  if (k === 'visit') k = 'book'
   if (k === 'menu') popup('Меню', '<div class="options">' + nav + login + '</div>')
   if (k === 'contacts')
     popup(
@@ -338,6 +390,8 @@ actions(async (k, v) => {
     modal.close()
     model?.control('reset')
     scrollTo(0, 0)
+    $('h1').tabIndex = -1
+    $('h1').focus({preventScroll:true})
   }
   if (k === 'reset') {
     s = initial(current())

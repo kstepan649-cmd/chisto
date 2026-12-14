@@ -218,6 +218,8 @@ export function studio(host) {
     yaw = -0.415,
     pitch = 0.278,
     zoom = 1,
+    aim = yaw,
+    tilt = pitch,
     spin = 0,
     frame,
     drag,
@@ -387,10 +389,20 @@ export function studio(host) {
     const dt = clamp(now - previousFrame, 1, 80)
     previousFrame = now
     frame = 0
-    if (!drag && Math.abs(spin) > 0.0005) {
-      yaw += (spin * dt) / 16.67
-      spin *= Math.pow(0.91, dt / 16.67)
-      draw()
+    // Integrate an exponentially decaying angular velocity in radians/ms.
+    if (!drag && spin) {
+      const decay = Math.exp(-dt / 135)
+      aim += spin * 135 * (1 - decay)
+      spin *= decay
+      if (Math.abs(spin) < 0.000008) spin = 0
+    }
+    const follow = reduced ? 1 : 1 - Math.exp(-dt / (drag ? 34 : 57))
+    yaw += (aim - yaw) * follow
+    pitch += (tilt - pitch) * follow
+    if (spin || Math.abs(aim - yaw) + Math.abs(tilt - pitch) > 0.00015) draw()
+    else {
+      yaw = aim
+      pitch = tilt
     }
     if (Math.abs(target - shown) > 0.001) {
       const step = (dt * (width + 0.96)) / 1450
@@ -434,22 +446,31 @@ export function studio(host) {
   })
   resize.observe(host)
   canvas.onpointerdown = (e) => {
-    drag = [e.clientX, e.clientY]
+    if (!e.isPrimary || e.button !== 0 || drag) return
     spin = 0
+    aim = yaw
+    tilt = pitch
+    drag = {id:e.pointerId, x:e.clientX, y:e.clientY, t:e.timeStamp,
+      scale:clamp(4.6 / host.clientWidth, 0.0045, 0.0085)}
     canvas.setPointerCapture(e.pointerId)
   }
   canvas.onpointermove = (e) => {
-    if (!drag) return
-    spin = clamp((drag[0] - e.clientX) * 0.009, -0.15, 0.15)
-    yaw += spin
+    if (drag?.id !== e.pointerId) return
+    const elapsed = Math.max(1, e.timeStamp - drag.t)
+    const delta = (drag.x - e.clientX) * drag.scale
+    aim += delta
+    const velocity = clamp(delta / elapsed, -0.004, 0.004)
+    spin += (velocity - spin) * (1 - Math.exp(-elapsed / 45))
     if (e.pointerType !== 'touch' || host.closest('.full'))
-      pitch = clamp(pitch + (e.clientY - drag[1]) * 0.005, 0.06, 1.3)
-    drag = [e.clientX, e.clientY]
+      tilt = clamp(tilt + (e.clientY - drag.y) * 0.0035, 0.06, 1.3)
+    Object.assign(drag, {x:e.clientX, y:e.clientY, t:e.timeStamp})
     draw()
   }
-  canvas.onlostpointercapture = () => {
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    if (drag?.id !== e.pointerId) return
+    spin = reduced || e.type !== 'pointerup' ? 0 :
+      spin * Math.exp(-Math.max(0, e.timeStamp - drag.t) / 38)
     drag = null
-    spin = reduced ? 0 : spin * 0.52
     draw()
   }
   return {
@@ -459,7 +480,8 @@ export function studio(host) {
         last = key
         build(s.id === 'chair' ? 1 : s.seats, s.form, s.id)
         zoom = 1
-        pitch = ['rug', 'mat'].includes(s.id) ? 0.71 : 0.278
+        spin = 0
+        tilt = pitch = ['rug', 'mat'].includes(s.id) ? 0.71 : 0.278
       }
       uniforms.tint.value.set(fabrics[s.fabric])
       uniforms.kind.value = s.fabric
@@ -476,11 +498,14 @@ export function studio(host) {
     control(op) {
       if (op === 'reset') {
         zoom = 1
-        yaw = -0.415
-        pitch = depth === 1.5 ? 0.71 : 0.278
+        aim = -0.415 + Math.round((yaw + 0.415) / (2 * Math.PI)) * 2 * Math.PI
+        tilt = depth === 1.5 ? 0.71 : 0.278
         spin = 0
       }
-      if (op === 'left' || op === 'right') yaw += op === 'left' ? -0.32 : 0.32
+      if (op === 'left' || op === 'right') {
+        spin = 0
+        aim += op === 'left' ? -0.32 : 0.32
+      }
       if (op === 'plus' || op === 'minus') zoom = clamp(zoom + (op === 'plus' ? 0.15 : -0.15), 0.7, 1.9)
       draw()
     },
