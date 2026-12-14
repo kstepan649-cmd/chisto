@@ -52,7 +52,7 @@ void main(){
 const fragment = `
 uniform vec3 tint;
 uniform sampler2D cloth;
-uniform float wipe, dirt,kind,trim,surface;
+uniform float highlight, wipe, dirt,kind,trim,surface;
 varying vec3 p,n,local;
 varying float ao;
 float spot(vec3 center,vec3 scale,float ragged){
@@ -92,6 +92,10 @@ void main(){
  float mask=smoothstep(-.05,.05,edge+.035*rough);
  col=mix(col,col*vec3(.29,.144,.082)+vec3(.033,.009,.002),mask*min(1.,stain));
  col+=vec3(.08,.14,.21)*exp(-abs(edge)*38.)*ao;
+ if(surface<0. && highlight>0.){
+   float part=abs(p.x)>.355?3.:(p.y>.51 || p.z<-.24?2.:1.);
+   col=part==highlight ? col*1.25+vec3(.025,.11,.21) : col*.38;
+ }
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`
@@ -195,6 +199,7 @@ export function studio(host) {
   const uniforms = {
     cloth: { value: textile() },
     tint: { value: new T.Color() },
+    highlight: { value: 0 },
     wipe: { value: 4 },
     kind: { value: 0 },
     dirt: { value: 0 },
@@ -418,7 +423,7 @@ export function studio(host) {
     const distance =
       Math.max(
         (width + 0.65 + (depth > 1.5 ? 0.26 : 0)) / camera.aspect,
-        Math.max(1.62, Math.min(width * 0.43 + 0.61, 2.34)) + (depth > 1.5 ? 0.36 : 0),
+        Math.max(depth === 1.5 ? 2.08 : 1.62, Math.min(width * 0.43 + 0.61, 2.34)) + (depth > 1.5 ? 0.36 : 0),
       ) /
       (2 * Math.tan((Math.PI * 13) / 180)) /
       zoom
@@ -474,7 +479,8 @@ export function studio(host) {
     draw()
   }
   return {
-    update(s, clean) {
+    update(s, clean, highlight = 0) {
+      uniforms.highlight.value = highlight
       const key = [s.id === 'sofa' ? s.seats : 1, s.form, s.id].join()
       if (key !== last) {
         last = key

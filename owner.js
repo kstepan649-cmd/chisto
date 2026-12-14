@@ -1,3 +1,4 @@
+import {guide, fields} from './guide.js'
 import {
   $,
   root,
@@ -214,7 +215,9 @@ function tariffs() {
        v,
        i,
      ) => `<details class="rate"><summary>${esc(v.name)} · ${v.on ? rub(v.price) + ' / ' + v.unit : 'скрыто'}${icon('Plus')}</summary>
- <fieldset>${toggle('Показывать на сайте', 'on', v.on)}${field('Название', 'name', v.name)}<div class="pair">${numeric('Цена, ₽', 'price', v.price, 1)}${numeric('Минут', 'min', v.min, 1, 600)}</div>${area('Состав услуги', 'desc', v.desc, 800)}</fieldset></details>`,
+ <fieldset>${toggle('Показывать на сайте', 'on', v.on)}${field('Название', 'name', v.name)}<div class="pair">${numeric('Цена, ₽', 'price', v.price, 1)}${numeric('Минут', 'min', v.min, 1, 600)}</div>${area('Состав услуги', 'desc', v.desc, 800)}
+ <details><summary>Тексты и подсказки</summary><p>Оставьте поле пустым, чтобы скрыть текст.</p>
+ ${Object.entries(fields(v.id)).map(([k,label])=>area(label,'copy_'+k,guide(v)[k],500)).join('')}</details></fieldset></details>`,
    )
    .join('')}
  <h2>Надбавки, %</h2><p>Проценты складываются и применяются к стоимости и времени. Длительность округляется вверх до пяти минут.</p>
@@ -359,6 +362,7 @@ document.addEventListener('submit', async (e) => {
             price: +a.namedItem('price').value,
             min: +a.namedItem('min').value,
             desc: a.namedItem('desc')?.value,
+            guide: Object.fromEntries([...set.querySelectorAll('textarea[name^="copy_"]')].map(el=>[el.name.slice(5),el.value.trim()])),
           }
         }
         next.services = [...f.querySelectorAll('.rate fieldset')].map(read)
