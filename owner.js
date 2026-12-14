@@ -70,6 +70,10 @@ function rows(arr) {
     : empty(page === 0 && (term || stage) ? 'Нет заявок по выбранным условиям' : 'Заявок пока нет')
 }
 function inbox() {
+  if (!db.orders.length && location.search.includes('owner')) {
+    board('<div class="empty"><h2>Посмотрите, как приходит заявка</h2><p>Выберите диван и время, затем оформите пробную заявку. Здесь появятся фото, стоимость и детали выезда.</p><a class="secondary" href="./">Открыть калькулятор</a></div>')
+    return
+  }
   board(
     `<div class="pair filters">${field('Поиск', 'q', term, 'search', 'placeholder="Имя, номер или услуга"')}${select('Статус', 'stage', [['', 'Все статусы'], ...stages.map((v, i) => [i, v])], stage)}</div><div id="results"></div>`,
   )
@@ -164,6 +168,10 @@ function worker(id) {
   )
 }
 function analytics() {
+  if (!db.orders.length) {
+    board(empty('После первой заявки здесь появится статистика по услугам и выполненным заказам.'))
+    return
+  }
   const done = db.orders.filter((o) => o.stage === 3),
     sum = done.reduce((a, b) => a + b.price, 0)
   const stats = [
@@ -229,8 +237,9 @@ function settings() {
  <small>Часы относятся к местному времени. Смена часового пояса не сдвигает существующие записи. Отдельные выходные можно закрыть в календаре.</small>
  <h2>Стиль сайта</h2>
  <div class="pair">${field('Фирменный цвет', 'accent', c.accent, 'color')}${field('Фон студии', 'bg', c.bg, 'color')}</div>
- <div id="sample">${brand(c)}</div><div class="line"><label class="upload">${icon('ImagePlus')}Логотип<input id="logo" type="file" accept="image/png,image/webp,image/jpeg"></label>${btn('clear', 'Убрать логотип', 'secondary')}</div>
+ <div id="sample">${brand(c)}<span class="primary">Выбрать дату</span></div><div class="line"><label class="upload">${icon('ImagePlus')}Логотип<input id="logo" type="file" accept="image/png,image/webp,image/jpeg"></label>${btn('clear', 'Убрать логотип', 'secondary')}</div>
  ${area('Условия обработки данных', 'policy', c.policy, 5000)}${save}</form>`)
+  $('#settings').oninput = previewLogo
   $('#logo').onchange = async (e) => {
     try {
       pendingLogo = await fileData(e.target.files[0])
@@ -241,7 +250,12 @@ function settings() {
   }
 }
 function previewLogo() {
-  $('#sample').innerHTML = brand({ ...c, logo: pendingLogo })
+  const form = $('#settings')
+  const name = form.elements.brand.value.trim() || c.brand
+  const sample = $('#sample')
+  sample.style.backgroundColor = form.elements.bg.value
+  sample.innerHTML = brand({ ...c, brand: name, logo: pendingLogo }) + '<span class="primary">Выбрать дату</span>'
+  sample.querySelector('.primary').style.backgroundColor = form.elements.accent.value
 }
 function telegram(){board('<p>В полной версии бот присылает номер заявки, услугу, время и стоимость. В публичной демонстрации Telegram отключён. Контакты и фотографии остаются в этой вкладке.</p>')}
 actions(async (k, v, b) => {

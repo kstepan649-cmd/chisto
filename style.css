@@ -1592,3 +1592,27 @@ input[type='color'] {
 .gallery img.large{width:100%;height:auto;max-height:54vh;object-fit:contain}
 @media(min-width:951px) and (max-width:1120px){.top{gap:12px}.top .login{padding:10px}}
 @media(max-width:420px){.workspace aside>.brand{max-width:calc(100% - 122px)}}
+
+#process.lower{align-items:start;grid-template-columns:minmax(210px,1fr) minmax(0,1.65fr);max-width:1180px;gap:clamp(24px,6vw,88px);padding-block:clamp(40px,7vw,86px)}
+#process h2{margin-bottom:14px}
+#process #faq{border-top:0}
+#process details:first-child{padding-top:4px}
+#process summary::after{content:'+';font-size:20px;margin-left:12px}
+#process details[open] summary::after{content:'−'}
+.dirt-help{display:block;margin-top:8px}
+.total strong{display:block}
+#booking-date,#booking-contacts{display:grid;gap:14px}
+#booking-date[hidden],#booking-contacts[hidden]{display:none}
+#booking-back,.empty .secondary{justify-self:start}
+.empty .secondary{display:inline-flex;margin-top:12px}
+.empty h2{margin-bottom:8px}
+#sample .primary{width:max-content;margin-top:14px;cursor:default}
+@media(max-width:650px){#process.lower{grid-template-columns:1fr}}
+.plain #media{min-height:0}
+#viewer.plain{grid-template-rows:auto minmax(0,1fr);align-content:start;gap:24px}
+.plain #alt{position:static;display:block}
+.plain #alt>div{margin:0}
+.plain #alt strong,.plain #alt svg{display:none}
+#booking-next{margin-top:4px}
+#booking-summary{font-variant-numeric:tabular-nums}
+@media(max-width:650px){#panel .total small{font-size:11px}}

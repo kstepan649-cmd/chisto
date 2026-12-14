@@ -56,7 +56,7 @@ const glyph = {
 }
 const nav =
   btn('services', 'Услуги ' + icon('ChevronDown', 16)) +
-  '<a href="#process">Как работаем</a><a href="#faq">Вопросы</a>' +
+  '<a href="#process">Перед выездом</a>' +
   btn('contacts', 'Контакты')
 const login = '<a href="./?owner" class="login">' + icon('UserRound', 18) + 'Демо-кабинет</a>'
 const contact = `<div class="contact"><span>${icon('MapPin', 18)}${esc(c.city)}</span>${c.phone ? '<a href="tel:' + esc(c.phone) + '">' + icon('Phone') + esc(c.phone) + '</a>' : ''}${c.email ? '<a href="mailto:' + esc(c.email) + '">' + icon('Mail') + esc(c.email) + '</a>' : ''}</div>`
@@ -72,44 +72,14 @@ root.innerHTML = `
 </section>
 <aside id="panel"></aside>
 </div>
-<section id="process" class="lower"><img src="./process.webp" loading="lazy" alt="Насадка для экстракционной чистки обивки"><div><h2>Как работаем</h2>
-${[
-  [
-    'Расчёт',
-    'Выберите услугу, укажите объём работы и степень загрязнения. Цена и время обновятся сразу.',
-  ],
-  ['Заявка', 'Выберите свободное время. Если есть сложные пятна, приложите фото.'],
-  [
-    'Выезд',
-    'Согласуем детали по телефону. Перед началом работы мастер проверит материал и подтвердит стоимость.',
-  ],
-]
-  .map(([a, b], i) => `<article><span>${i + 1}</span><div><h3>${a}</h3><p>${b}</p></div></article>`)
-  .join('')}</div></section>
-<section class="lower" id="faq"><h2>Частые вопросы</h2><div>
-${[
-  [
-    'Как рассчитывается цена?',
-    'Тариф за единицу умножается на объём работ. Учитываем форму мебели, обивку и загрязнение. Дополнительные услуги прибавляем отдельно. Итог согласуем до начала работ.',
-  ],
-  [
-    'Можно ли удалить любое пятно?',
-    'Результат зависит от ткани, состава пятна и его возраста. Модель показывает пример. По фотографии мастер сможет точнее оценить состояние обивки.',
-  ],
-  [
-    'Когда можно будет сесть на диван?',
-    'Дождитесь полного высыхания обивки. Срок зависит от материала, влажности и вентиляции. Мастер подскажет, как ускорить сушку.',
-  ],
-  [
-    'Как перенести визит?',
-    c.phone
-      ? 'Позвоните по номеру ' + c.phone + ' и назовите номер заявки.'
-      : 'Сообщите удобную дату при звонке мастера для подтверждения заказа.',
-  ],
-]
-  .map(([q, a]) => `<details><summary>${q}${icon('Plus')}</summary><p>${esc(a)}</p></details>`)
-  .join('')}
-</div></section><footer>${brand(c)}${contact}${btn('policy', 'Обработка данных')}<a href="./?owner">Для владельца</a></footer>`
+<section id="process" class="lower">
+ <div><h2>Перед выездом</h2><p>На сайте вы получите предварительный расчёт. Мастер подтвердит цену до начала работы.</p></div>
+ <div id="faq">
+ <details><summary>Когда нужно фото?</summary><p>Приложите общий вид мебели и крупный план пятна. Снимки особенно помогают, если ткань деликатная, пятно застарелое или есть запах.</p></details>
+ <details><summary>Когда можно пользоваться диваном?</summary><p>После полного высыхания обивки. Мастер подскажет срок с учётом ткани и условий в комнате.</p></details>
+ <details><summary>Как перенести визит?</summary><p>${esc(c.phone ? 'Позвоните по номеру '+c.phone+' и назовите номер заявки.' : 'Назовите удобную дату, когда мастер позвонит подтвердить заявку.')}</p></details>
+ </div>
+</section><footer>${brand(c)}${contact}${btn('policy', 'Обработка данных')}<a href="./?owner">Для владельца</a></footer>`
 const view = $('#viewer'),
   host = $('#model'),
   alt = $('#alt'),
@@ -123,7 +93,7 @@ function updateVisual() {
   view.classList.toggle('plain', !show)
   $('#compare').innerHTML =
     btn('before', 'До чистки', clean ? '' : 'active') +
-    btn('after', icon('Sparkles', 17) + 'После чистки', clean ? 'active' : '')
+    btn('after', 'После чистки', clean ? 'active' : '')
   host.hidden = !show
   if (show) {
     alt.innerHTML = ''
@@ -182,14 +152,14 @@ function paint() {
         btn(key + ':' + i, (key === 'form' ? diagram(i) : '') + n, s[key] === i ? 'selected' : ''),
       )
       .join('')
-  panel.innerHTML = `<div class="line"><h2>Параметры</h2>${btn('reset', icon('RotateCcw', 16) + 'Сбросить', 'reset')}</div>
+  panel.innerHTML = `<div class="line"><h2>${sofa ? 'Ваш диван' : 'Расчёт услуги'}</h2>${btn('reset', icon('RotateCcw', 16) + 'Сбросить', 'reset')}</div>
  ${sofa ? '<div><h3>Тип дивана</h3><div class="forms">' + choices(forms, 'form') + '</div></div>' : ''}
  <div class="line"><label for="qty">${sofa ? 'Количество мест' : v.unit === 'м²' ? 'Площадь, м²' : s.id === 'window' ? 'Количество створок' : 'Количество, шт.'}</label>
  <div class="counter">${btn('step:-1', icon('Minus', 18), '', 'Уменьшить')}<input id="qty" aria-label="Количество" type="number" value="${s.seats}" min="${sofa ? (s.form === 2 ? 3 : 2) : 1}" max="${sofa ? 5 : 500}">${btn('step:1', icon('Plus', 18), '', 'Увеличить')}</div></div>
  ${fabric ? `<div><h3>Материал обивки</h3>${btn('fabric', swatch(s.fabric) + fabrics[s.fabric] + icon('ChevronDown', 18), 'choose')}</div>` : ''}
- <div><h3>Степень загрязнения</h3><div class="levels">${choices(dirt, 'dirt')}</div></div>
+ <div><h3>Степень загрязнения</h3><div class="levels">${choices(dirt, 'dirt')}</div><small class="dirt-help">${['Пыль и обычные следы использования','Заметные пятна или засаленные участки','Много пятен или стойкий запах'][s.dirt]}</small></div>
  ${c.extras.some((a) => applicable(a, s.id)) ? btn('extras', icon('Plus', 18) + 'Дополнительные услуги' + (s.extras.length ? ' (' + s.extras.length + ')' : ''), 'extras') : ''}
- <div class="total"><div class="line"><strong id="price" aria-live="polite">${rub(previous ?? q.price)}</strong><span>${icon('Clock3', 19)}${duration(q.min)}</span></div>
+ <div class="total"><div class="line"><div><small>Предварительная стоимость</small><strong id="price" aria-live="polite">${rub(previous ?? q.price)}</strong></div><span>${icon('Clock3', 19)}${duration(q.min)}</span></div>
  ${btn('book', 'Выбрать дату' + icon('ArrowRight', 22), 'primary')}</div>`
   const qty = $('#qty')
   qty.previousElementSibling.disabled = s.seats <= +qty.min
@@ -434,6 +404,7 @@ function dates() {
         ' (' +
         zone(c) +
         ')'
+  $('#booking-next').disabled = time === undefined
   $('#confirm').disabled = time === undefined || $('#upload').disabled
 }
 function showPhotos() {
@@ -469,16 +440,25 @@ async function booking() {
   popup(
     'Пробная заявка',
     `<p>${q.lines.map(esc).join(' · ')}</p><p class="notice">Демонстрация без выезда. Заявка появится только в кабинете этой вкладки.</p><form id="order" autocomplete="off">
- <div class="line"><h3>Дата выезда</h3><small>Время · ${zone(c)}</small></div><div id="days"></div><div id="times"></div><small id="selection" aria-live="polite"></small>
+ <div id="booking-date"><div class="line"><h3>Дата выезда</h3><small>Время · ${zone(c)}</small></div><div id="days"></div><div id="times"></div><small id="selection" aria-live="polite"></small><button type="button" class="primary" id="booking-next" disabled>Указать контакты</button></div><div id="booking-contacts" hidden><button type="button" id="booking-back" class="secondary">Изменить время</button><p id="booking-summary"></p>
  <div class="pair">${field('Имя', 'name', 'Демо', 'text', 'required maxlength="70" autocomplete="off"')}${field('Телефон', 'phone', '+7 000 000-00-00', 'tel', 'required placeholder="+7" autocomplete="off" maxlength="25"')}</div>
  ${field('Адрес', 'address', 'Тестовый адрес', 'text', 'required minlength="4" maxlength="250" autocomplete="off"')}
  <label class="field">Комментарий<textarea name="comment" rows="2" maxlength="1200" placeholder="Например, пятна от кофе"></textarea></label>
  <label class="upload">${icon('ImagePlus')}Добавить фото<input type="file" id="upload" multiple accept="image/png,image/webp,image/jpeg"></label><small>До 3 фото, каждое до 4 МБ</small><div id="photos"></div>
  <details><summary>Как используем данные ${icon('ChevronDown', 16)}</summary><p>${esc(c.policy)}</p></details>
  <label class="agree"><input type="checkbox" required>Использую только тестовые данные</label>
- <div class="line"><b>${rub(q.price)} · ${duration(q.min)}</b><button class="primary" id="confirm">Создать пробную заявку</button></div><div role="alert"></div></form>`,
+ <div class="line"><b>${rub(q.price)} · ${duration(q.min)}</b><button class="primary" id="confirm">Создать пробную заявку</button></div></div><div role="alert"></div></form>`,
     true,
   )
+  const showContacts = (show) => {
+    $('#booking-date').hidden = show
+    $('#booking-contacts').hidden = !show
+    if (show) $('#booking-summary').textContent = $('#selection').textContent + ' · ' + rub(q.price)
+    modal.scrollTop = 0
+    $(show ? '[name=name]' : '#booking-next').focus({ preventScroll: true })
+  }
+  $('#booking-next').onclick = () => showContacts(true)
+  $('#booking-back').onclick = () => showContacts(false)
   dates()
   $('#days .selected').scrollIntoView({ block: 'nearest', inline: 'nearest' })
   $('#upload').onchange = async (e) => {
@@ -538,6 +518,7 @@ async function booking() {
         if (schedule.cfg.rev !== c.rev)
           return popup('Тарифы изменились', '<a class="primary" href="./">Обновить расчёт</a>')
         dates()
+        showContacts(false)
       }
     }
   }
